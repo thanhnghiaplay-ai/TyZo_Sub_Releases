@@ -70,10 +70,10 @@ if (-not (Test-Path "$C\main.py")) {
     Tai "https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/$COMFY_BAN.zip" "$D\comfy.zip"
     if (Test-Path "$D\comfy-tmp") { Remove-Item "$D\comfy-tmp" -Recurse -Force }
     Expand-Archive -Path "$D\comfy.zip" -DestinationPath "$D\comfy-tmp" -Force
-    $goc = Get-ChildItem "$D\comfy-tmp" -Directory | Select-Object -First 1
-    if (-not $goc) { Hong 'giải nén ComfyUI không ra thư mục.' }
+    $thuMucGiai = Get-ChildItem "$D\comfy-tmp" -Directory | Select-Object -First 1   # (PowerShell không phân biệt hoa/thường: đừng trùng tên $GOC)
+    if (-not $thuMucGiai) { Hong 'giải nén ComfyUI không ra thư mục.' }
     if (Test-Path $C) { Remove-Item $C -Recurse -Force }
-    Move-Item $goc.FullName $C
+    Move-Item $thuMucGiai.FullName $C
     Remove-Item "$D\comfy-tmp" -Recurse -Force
 }
 Buoc 'Cài thư viện ComfyUI'
