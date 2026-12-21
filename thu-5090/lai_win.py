@@ -28,7 +28,9 @@ VIEC = {"khung": ANH, "doan": [{"ten": f"D{i + 1}", "loi": x} for i, x in enumer
         "co": [[1280, 720], [848, 480]]}
 L40S = {"720p": 173, "480p": 55}       # lần 5 (Modal L40S giới hạn 24 GB), giây máy ấm cho 5 giây phim
 
-os.environ.update(TYZO_MA="ket-qua", TYZO_COMFY_THEM="",
+# Không giới hạn VRAM. Tắt "dynamic VRAM" (comfy-aimdo): trên Windows nó làm hỏng bộ nhớ khi nạp mô hình
+# (lần 1 trên EZY 5090: TypeError "_abc_impl is set to a wrong type" trong load_state_dict). Dùng cách nạp cũ.
+os.environ.update(TYZO_MA="ket-qua", TYZO_COMFY_THEM="--disable-dynamic-vram",
                   TYZO_VIEC=base64.b64encode(gzip.compress(json.dumps(VIEC).encode())).decode())
 sys.path.insert(0, D)
 import lai_comfy as L  # noqa: E402
