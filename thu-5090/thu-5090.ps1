@@ -84,6 +84,13 @@ Buoc 'Tải script đo'
 foreach ($f in 'do_thi.py', 'lai_comfy.py', 'lai_win.py') { Tai "$GOC/$f" "$D\$f" }
 
 Buoc 'Đo tốc độ: tải mô hình (~38 GB) rồi quay 8 đoạn'
+# ComfyUI của lần chạy trước có thể còn sống và giữ cổng 8188: tắt mọi python chạy từ thư mục tyzo-thu (không đụng chương trình khác)
+$cu = @(Get-Process -Name 'python*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($D, [StringComparison]::OrdinalIgnoreCase) })
+if ($cu.Count -gt 0) {
+    Write-Host "Tắt $($cu.Count) tiến trình python cũ của lần chạy trước"
+    $cu | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
+}
 Chay 'Đo tốc độ' { & $PY -u "$D\lai_win.py" }
 Write-Host ''
 Write-Host "XONG sau $(Phut) phút. Chụp màn hình phần KẾT QUẢ gửi Claude, rồi trả máy." -ForegroundColor Green

@@ -107,6 +107,13 @@ def goi(duong, du_lieu=None, cho=60):
 def bat_comfy():
     log = open(f"{RA}/comfy.txt", "w")
     them = os.environ.get("TYZO_COMFY_THEM", "").split()     # vd. "--reserve-vram 24" khi giả card 24 GB trên card lớn hơn
+    try:                                    # ComfyUI cũ còn sống giữ cổng: bản mới không mở được cổng, ta lại nói chuyện với bản cũ
+        goi("/system_stats", cho=3)
+        cu = True
+    except Exception:
+        cu = False
+    if cu:
+        raise RuntimeError("cổng 8188 đang có ComfyUI cũ chạy (lần trước chưa tắt hẳn); tắt nó rồi chạy lại")
     p = subprocess.Popen([sys.executable, "-u", "main.py", "--listen", "127.0.0.1", "--port", "8188",
                           "--disable-auto-launch", *them], cwd=COMFY, stdout=log, stderr=subprocess.STDOUT)
     a = time.time()

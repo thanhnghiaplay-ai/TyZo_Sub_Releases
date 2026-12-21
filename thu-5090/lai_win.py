@@ -7,6 +7,7 @@ import base64
 import gzip
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -91,7 +92,8 @@ def chinh():
         L.ghi("xong")
     finally:
         tom_tat(t_dau)
-        p.terminate()
+        # python.exe của venv trên Windows là trình mở: terminate() chỉ giết nó, ComfyUI con có thể sống tiếp giữ cổng
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
 
 
 if __name__ == "__main__":
