@@ -96,7 +96,15 @@ if __name__ == "__main__":
     try:
         chinh()
     except Exception as e:
-        print(f"\nLỖI: {type(e).__name__}: {e}", flush=True)
+        import traceback
+        chi_tiet = traceback.format_exc()
+        print(f"\nLỖI: {type(e).__name__}: {e}\n--- chi tiết ---\n{chi_tiet[-2500:]}", flush=True)
+        try:
+            os.makedirs(L.RA, exist_ok=True)
+            open(os.path.join(L.RA, "loi.txt"), "w", encoding="utf-8").write(
+                f"buoc: {L.TRANG.get('buoc')}\ntai: {L.TRANG.get('tai')}\n{chi_tiet}")
+        except Exception:
+            pass
         log = os.path.join(L.RA, "comfy.txt")
         if os.path.exists(log):
             print("--- 30 dòng cuối nhật ký ComfyUI ---")
