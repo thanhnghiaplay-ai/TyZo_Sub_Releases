@@ -29,6 +29,10 @@ NEG = ("blurry, low quality, worst quality, jpeg artifacts, deformed hands, extr
 VIEC = {"khung": ANH, "doan": [{"ten": f"D{i + 1}", "loi": x} for i, x in enumerate(LOI)], "neg": NEG, "seed": 7,
         "co": [[1280, 720], [848, 480]]}
 L40S = {"720p": 173, "480p": 55}       # lần 5 (Modal L40S giới hạn 24 GB), giây máy ấm cho 5 giây phim
+PHIM = os.environ.get("TYZO_PHIM_DIR")  # lam_phim.py đặt: quay cảnh «cô gái dưới mưa» từ gói đã mở (viec.json, k1.png)
+if PHIM:
+    with open(os.path.join(PHIM, "viec.json"), encoding="utf-8") as f:
+        VIEC = json.load(f)
 
 # Không giới hạn VRAM. Tắt "dynamic VRAM" (comfy-aimdo): trên Windows nó làm hỏng bộ nhớ khi nạp mô hình
 # (lần 1 trên EZY 5090: TypeError "_abc_impl is set to a wrong type" trong load_state_dict). Dùng cách nạp cũ.
@@ -38,15 +42,15 @@ L40S = {"720p": 173, "480p": 55}       # lần 5 (Modal L40S giới hạn 24 GB)
 #  --reserve-vram 10: ComfyUI tính chừa 10 GB; phần trọng số không vừa để ở RAM, mỗi bước chép sang (~1 giây/bước).
 #  --disable-cuda-malloc + garbage_collection_threshold: bộ cấp phát của PyTorch tự trả bộ đệm thừa khi vượt 80% card.
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "garbage_collection_threshold:0.8"
-os.environ.update(TYZO_MA="ket-qua",
+os.environ.update(TYZO_MA="ket-qua-phim" if PHIM else "ket-qua",
                   TYZO_COMFY_THEM="--disable-dynamic-vram --disable-smart-memory --reserve-vram 10 --disable-cuda-malloc",
                   TYZO_VIEC=base64.b64encode(gzip.compress(json.dumps(VIEC).encode())).decode())
 sys.path.insert(0, D)
 import lai_comfy as L  # noqa: E402
 
 L.COMFY = os.path.join(D, "ComfyUI")
-L.RA = os.path.join(D, "ket-qua")
-L.K1 = os.path.join(D, "anh-mau.jpg")
+L.RA = os.path.join(D, "ket-qua-phim" if PHIM else "ket-qua")
+L.K1 = os.path.join(PHIM, "k1.png") if PHIM else os.path.join(D, "anh-mau.jpg")
 L.HF = os.path.join(D, "hf-tai")
 
 
@@ -114,13 +118,15 @@ def chinh():
     L.ghi("tai_mo_hinh")
     L.tai_mo_hinh()
     print(f"   xong sau {L.TRANG['tai']['tong_giay']} giây", flush=True)
-    with urllib.request.urlopen(ANH, timeout=120) as r, open(L.K1, "wb") as f:
-        f.write(r.read())
+    if not PHIM:
+        with urllib.request.urlopen(ANH, timeout=120) as r, open(L.K1, "wb") as f:
+            f.write(r.read())
     print("Bật ComfyUI…", flush=True)
     L.ghi("bat_comfy")
     p = L.bat_comfy()
     threading.Thread(target=nhip, daemon=True).start()
-    print("Quay 4 đoạn 720p rồi 4 đoạn 480p (mỗi đoạn 5 giây phim). Mỗi đoạn xong sẽ hiện một dòng…", flush=True)
+    co = " rồi ".join(f"{len(VIEC['doan'])} đoạn {c}p" for _, c in VIEC["co"])
+    print(f"Quay {co} (mỗi đoạn 5 giây phim). Mỗi đoạn xong sẽ hiện một dòng…", flush=True)
     try:
         L.quay_het()
         L.ghi("xong")

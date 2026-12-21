@@ -2,6 +2,7 @@
 # Chủ mở PowerShell trên máy thuê, dán MỘT dòng:
 #   irm https://raw.githubusercontent.com/thanhnghiaplay-ai/TyZo_Sub_Releases/claude/friendly-meitner-ko995f/thu-5090/thu-5090.ps1 | iex
 # Chỉ ghi vào thư mục tyzo-thu trên ổ còn nhiều chỗ nhất; không cần quyền quản trị; không chứa khóa hay mật khẩu nào.
+# Làm phim cảnh «cô gái dưới mưa»: dán thêm  $env:TYZO_PHIM='<chuỗi Claude đưa>';  trước lệnh trên (đầu vào riêng, không ở kho).
 # Chạy lại thì bỏ qua bước đã xong. Dùng hết máy: không giới hạn VRAM/RAM, bật chế độ điện năng hiệu suất cao.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'          # tắt thanh tiến độ: tải nhanh hơn nhiều trên PowerShell 5.1
@@ -80,10 +81,17 @@ Buoc 'Cài thư viện ComfyUI'
 Chay 'Cài thư viện' { & $UV pip install --python $PY -r "$C\requirements.txt" 'huggingface_hub[hf_xet]' }
 Chay 'Kiểm torch thấy card' { & $PY -c "import torch; assert torch.cuda.is_available(), 'torch không thấy card'; print('torch', torch.__version__, torch.cuda.get_device_name(0))" }
 
-Buoc 'Tải script đo'
-foreach ($f in 'do_thi.py', 'lai_comfy.py', 'lai_win.py') { Tai "$GOC/$f" "$D\$f" }
+$lamPhim = [bool]$env:TYZO_PHIM       # Chủ dán kèm chuỗi đầu vào: quay cảnh «cô gái dưới mưa» thay cho bài đo tốc độ
+if ($lamPhim) {
+    Buoc 'Cài thư viện làm mượt hình (RIFE)'
+    Chay 'Cài RIFE' { & $UV pip install --python $PY 'ccvfi==0.0.3' opencv-python }
+}
 
-Buoc 'Đo tốc độ: tải mô hình (~38 GB) rồi quay 8 đoạn'
+Buoc 'Tải script'
+foreach ($f in 'do_thi.py', 'lai_comfy.py', 'lai_win.py', 'lam_phim.py') { Tai "$GOC/$f" "$D\$f" }
+
+if ($lamPhim) { Buoc 'Làm phim: tải mô hình (~38 GB nếu chưa có), quay 4 đoạn 720p, làm mượt, ghép tiếng' }
+else { Buoc 'Đo tốc độ: tải mô hình (~38 GB) rồi quay 8 đoạn' }
 # ComfyUI của lần chạy trước có thể còn sống và giữ cổng 8188: tắt mọi python chạy từ thư mục tyzo-thu (không đụng chương trình khác)
 $cu = @(Get-Process -Name 'python*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($D, [StringComparison]::OrdinalIgnoreCase) })
 if ($cu.Count -gt 0) {
@@ -91,7 +99,15 @@ if ($cu.Count -gt 0) {
     $cu | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 3
 }
-Chay 'Đo tốc độ' { & $PY -u "$D\lai_win.py" }
-Write-Host ''
-Write-Host "XONG sau $(Phut) phút. Chụp màn hình phần KẾT QUẢ gửi Claude, rồi trả máy." -ForegroundColor Green
-try { Start-Process explorer.exe "$D\ket-qua" } catch {}
+if ($lamPhim) {
+    Chay 'Làm phim' { & $PY -u "$D\lam_phim.py" }
+    Write-Host ''
+    Write-Host "XONG sau $(Phut) phút. Xem phim trong thư mục vừa mở; chụp màn hình phần KẾT QUẢ và PHIM gửi Claude." -ForegroundColor Green
+    Write-Host 'Xem xong nhớ dán lệnh xóa sạch ở trên rồi mới trả máy.' -ForegroundColor Yellow
+    try { Start-Process explorer.exe "$D\ket-qua-phim" } catch {}
+} else {
+    Chay 'Đo tốc độ' { & $PY -u "$D\lai_win.py" }
+    Write-Host ''
+    Write-Host "XONG sau $(Phut) phút. Chụp màn hình phần KẾT QUẢ gửi Claude, rồi trả máy." -ForegroundColor Green
+    try { Start-Process explorer.exe "$D\ket-qua" } catch {}
+}
