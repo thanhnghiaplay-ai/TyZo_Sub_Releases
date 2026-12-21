@@ -31,7 +31,10 @@ L40S = {"720p": 173, "480p": 55}       # lần 5 (Modal L40S giới hạn 24 GB)
 
 # Không giới hạn VRAM. Tắt "dynamic VRAM" (comfy-aimdo): trên Windows nó làm hỏng bộ nhớ khi nạp mô hình
 # (lần 1 trên EZY 5090: TypeError "_abc_impl is set to a wrong type" trong load_state_dict). Dùng cách nạp cũ.
-os.environ.update(TYZO_MA="ket-qua", TYZO_COMFY_THEM="--disable-dynamic-vram",
+# Cách nạp cũ giữ bộ mã hóa chữ (6,7 GB) trên card khi quay: lần 2 card đầy 32 GB, Windows tràn sang RAM
+# (GPU-Util 100% mà chỉ 123 W, 2 bước mất 17 phút). --disable-smart-memory: mô hình xong việc là rời card.
+# --reserve-vram 2: chừa 2 GB cho Windows; nếu thiếu, ComfyUI tự để một phần trọng số ở RAM (chậm ít) thay vì tràn.
+os.environ.update(TYZO_MA="ket-qua", TYZO_COMFY_THEM="--disable-dynamic-vram --disable-smart-memory --reserve-vram 2",
                   TYZO_VIEC=base64.b64encode(gzip.compress(json.dumps(VIEC).encode())).decode())
 sys.path.insert(0, D)
 import lai_comfy as L  # noqa: E402
