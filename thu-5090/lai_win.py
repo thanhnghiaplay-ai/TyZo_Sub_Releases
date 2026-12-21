@@ -7,6 +7,7 @@ import base64
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -31,10 +32,14 @@ L40S = {"720p": 173, "480p": 55}       # lần 5 (Modal L40S giới hạn 24 GB)
 
 # Không giới hạn VRAM. Tắt "dynamic VRAM" (comfy-aimdo): trên Windows nó làm hỏng bộ nhớ khi nạp mô hình
 # (lần 1 trên EZY 5090: TypeError "_abc_impl is set to a wrong type" trong load_state_dict). Dùng cách nạp cũ.
-# Cách nạp cũ giữ bộ mã hóa chữ (6,7 GB) trên card khi quay: lần 2 card đầy 32 GB, Windows tràn sang RAM
-# (GPU-Util 100% mà chỉ 123 W, 2 bước mất 17 phút). --disable-smart-memory: mô hình xong việc là rời card.
-# --reserve-vram 2: chừa 2 GB cho Windows; nếu thiếu, ComfyUI tự để một phần trọng số ở RAM (chậm ít) thay vì tràn.
-os.environ.update(TYZO_MA="ket-qua", TYZO_COMFY_THEM="--disable-dynamic-vram --disable-smart-memory --reserve-vram 2",
+# Windows (WDDM) không báo hết VRAM mà lặng lẽ tràn sang RAM: card "bận 100%" chỉ ~130 W, chậm ~10 lần
+# (lần 2 và 3: 32,1/32,6 GB, 2 bước mất 17 phút). Trên Linux hết VRAM thì PyTorch tự dọn bộ đệm rồi thử lại; ở đây không.
+#  --disable-smart-memory: mô hình xong việc là rời card (bộ mã hóa chữ 6,7 GB không nằm lì khi quay).
+#  --reserve-vram 10: ComfyUI tính chừa 10 GB; phần trọng số không vừa để ở RAM, mỗi bước chép sang (~1 giây/bước).
+#  --disable-cuda-malloc + garbage_collection_threshold: bộ cấp phát của PyTorch tự trả bộ đệm thừa khi vượt 80% card.
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "garbage_collection_threshold:0.8"
+os.environ.update(TYZO_MA="ket-qua",
+                  TYZO_COMFY_THEM="--disable-dynamic-vram --disable-smart-memory --reserve-vram 10 --disable-cuda-malloc",
                   TYZO_VIEC=base64.b64encode(gzip.compress(json.dumps(VIEC).encode())).decode())
 sys.path.insert(0, D)
 import lai_comfy as L  # noqa: E402
@@ -50,6 +55,31 @@ def smi(q):
         return L.smi(q).splitlines()[0].strip()
     except Exception:
         return "?"
+
+
+def nhip():
+    """Mỗi phút in một dòng: bước, VRAM, điện năng, bước lấy mẫu trong ComfyUI. Báo khi card tràn sang RAM."""
+    while True:
+        time.sleep(60)
+        try:
+            o = L.smi("memory.used,power.draw,utilization.gpu").splitlines()[0]
+            mem, w, u = [float(x) for x in o.split(",")[:3]]
+        except Exception:
+            mem = w = u = -1.0
+        tien = ""
+        try:
+            with open(os.path.join(L.RA, "comfy.txt"), "rb") as f:
+                f.seek(0, 2)
+                f.seek(max(0, f.tell() - 600))
+                m = re.findall(r"(\d+)/(\d+) \[", f.read().decode("utf-8", "replace"))
+            if m:
+                tien = f", bước {m[-1][0]}/{m[-1][1]}"
+        except Exception:
+            pass
+        print(f"   ... {L.TRANG.get('buoc')}: card {mem:.0f} MiB, {w:.0f} W, bận {u:.0f}%{tien}", flush=True)
+        if mem > 31500 and 0 <= w < 250 and u > 90:
+            print("   !!! Card đầy và chỉ chạy ~" + f"{w:.0f} W: đang tràn sang RAM, chậm bất thường. "
+                  "Nếu dòng này lặp 3 lần: chụp màn hình gửi Claude rồi đóng cửa sổ.", flush=True)
 
 
 def tom_tat(t_dau):
@@ -89,6 +119,7 @@ def chinh():
     print("Bật ComfyUI…", flush=True)
     L.ghi("bat_comfy")
     p = L.bat_comfy()
+    threading.Thread(target=nhip, daemon=True).start()
     print("Quay 4 đoạn 720p rồi 4 đoạn 480p (mỗi đoạn 5 giây phim). Mỗi đoạn xong sẽ hiện một dòng…", flush=True)
     try:
         L.quay_het()
